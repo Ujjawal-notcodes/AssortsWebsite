@@ -1,4 +1,3 @@
-
 const fs = require("fs");
 const path = require("path");
 const { uploadImage, deleteImage } = require("../Cloudnary/Cloudnary");
@@ -7,73 +6,72 @@ const { product } = require("../Model/ProductModel");
 const createRecord = async (req, res) => {
   try {
     const {
+      sku,                // 🔹 NEW: SKU from body
       tableData,
       categoryname,
       subcategoryName,
       details,
       productname,
       active,
-      hotProduct
+      hotProduct,
     } = req.body;
 
-    if (!categoryname || !subcategoryName || !details || !productname) {
+    // 🔹 Include SKU in required fields
+    if (!sku || !categoryname || !subcategoryName || !details || !productname) {
       return res.status(403).json({
         success: false,
-        mess: "Fill all required fields",
+        mess: "Fill all required fields (SKU, category, subcategory, details, product name)",
       });
-    } 
+    }
 
-      const data = new product({
-        categoryname,
-        subcategoryName,
-        details,
-        productname,
-        tableData,
-      });
+    // 🔹 Create product with SKU
+    const data = new product({
+      sku,
+      categoryname,
+      subcategoryName,
+      details,
+      productname,
+      tableData,
+    });
 
- 
-      if (req.files) {
-        if (req.files.image1) {
-          const imagePath = req.files.image1[0].path;
-          const url = await uploadImage(imagePath, "product-images");
-          data.image1 = url;
-        
-        }
-        if (req.files.image2) {
-          const imagePath = req.files.image2[0].path;
-          const url = await uploadImage(imagePath, "product-images");
-          data.image2 = url;
-       
-        }
-        if (req.files.image3) {
-          const imagePath = req.files.image3[0].path;
-          const url = await uploadImage(imagePath, "product-images");
-          data.image3 = url;
-
-          
-        }
-        if (req.files.image4) {
-          const imagePath = req.files.image4[0].path;
-          const url = await uploadImage(imagePath, "product-images");
-          data.image4 = url;
-        
-        }
+    if (req.files) {
+      if (req.files.image1) {
+        const imagePath = req.files.image1[0].path;
+        const url = await uploadImage(imagePath, "product-images");
+        data.image1 = url;
       }
-      if (active) {
-        data.active = active;
-      }else{
-        data.active = false;
+      if (req.files.image2) {
+        const imagePath = req.files.image2[0].path;
+        const url = await uploadImage(imagePath, "product-images");
+        data.image2 = url;
       }
+      if (req.files.image3) {
+        const imagePath = req.files.image3[0].path;
+        const url = await uploadImage(imagePath, "product-images");
+        data.image3 = url;
+      }
+      if (req.files.image4) {
+        const imagePath = req.files.image4[0].path;
+        const url = await uploadImage(imagePath, "product-images");
+        data.image4 = url;
+      }
+    }
 
-     data.hotProduct = hotProduct ? hotProduct : false;
-      await data.save();
-  
-      res.status(200).json({
-        success: true,
-        mess: "New Product created",
-        data: data,
-      });
-    
+    if (active) {
+      data.active = active;
+    } else {
+      data.active = false;
+    }
+
+    data.hotProduct = hotProduct ? hotProduct : false;
+
+    await data.save();
+
+    res.status(200).json({
+      success: true,
+      mess: "New Product created",
+      data: data,
+    });
   } catch (error) {
     console.log(error);
     res.status(500).json({
@@ -124,6 +122,9 @@ const updateProduct = async (req, res) => {
     let data = await product.findOne({ _id: req.params._id });
 
     if (data) {
+      // 🔹 Allow SKU update (or keep old)
+      data.sku = req.body.sku ?? data.sku;
+
       data.categoryname = req.body.categoryname ?? data.categoryname;
       data.productname = req.body.productname ?? data.productname;
       data.details = req.body.details ?? data.details;
@@ -159,7 +160,9 @@ const updateProduct = async (req, res) => {
 
       data.active = req.body.active ?? data.active;
       data.hotProduct = req.body.hotProduct ?? data.hotProduct;
+
       await data.save();
+
       res.status(200).json({
         success: true,
         mess: "Record updated successfully",
@@ -197,7 +200,7 @@ const getproduct = async (req, res) => {
     }
   } catch (error) {
     console.log(error);
-    
+
     res.status(500).json({
       success: true,
       mess: "Internal Server Error",
@@ -273,7 +276,8 @@ const hotProduct = async (req, res) => {
       mess: "Internal Server Error",
     });
   }
-}
+};
+
 module.exports = {
   createRecord,
   deleteRecord,
@@ -281,5 +285,5 @@ module.exports = {
   getproduct,
   getSinglrproduct,
   newLanchProduct,
-  hotProduct
+  hotProduct,
 };

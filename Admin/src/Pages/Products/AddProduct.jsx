@@ -13,6 +13,7 @@ const AddProduct = () => {
   const [subcatedata, setSubcatedata] = useState([]);
   const [active, setActive] = useState(false);
   const [hotProduct, setHotProduct] = useState(false);
+
   const getApiData = async () => {
     try {
       let res = await axios.get("https://api.assortsmachinetools.com/api/category");
@@ -25,7 +26,6 @@ const AddProduct = () => {
   const getApiSubData = async (categoryName) => {
     try {
       let res = await axios.get("https://api.assortsmachinetools.com/api/subcategory");
-      // Filter subcategories based on selected category
       const filteredSubcategories = res.data.data.filter(
         (item) => item.categoryname === categoryName
       );
@@ -36,6 +36,7 @@ const AddProduct = () => {
   };
 
   const [data, setData] = useState({
+    sku: "",                 // 🔹 NEW: SKU field
     categoryname: "",
     subcategoryName: "",
     productname: "",
@@ -46,14 +47,12 @@ const AddProduct = () => {
     image4: "",
     tableData: "",
     active: false,
-
   });
 
   const getInputData = (e) => {
     const { name, value } = e.target;
     setData({ ...data, [name]: value });
 
-    // If the category is selected, fetch the related subcategories
     if (name === "categoryname") {
       getApiSubData(value);
     }
@@ -72,13 +71,14 @@ const AddProduct = () => {
       const tooLarge = files.some(
         (file) => file && file.size > 2 * 1024 * 1024
       );
-      
+
       if (tooLarge) {
         toast.error("File size should be less than 2MB");
-        return; 
+        return;
       }
 
       const formData = new FormData();
+      formData.append("sku", data.sku);                      // 🔹 send SKU
       formData.append("categoryname", data.categoryname);
       formData.append("subcategoryName", data.subcategoryName);
       formData.append("details", data.details);
@@ -90,11 +90,14 @@ const AddProduct = () => {
       formData.append("tableData", data.tableData);
       formData.append("active", active);
       formData.append("hotProduct", hotProduct);
+
       setLoading(true);
+
       const res = await axios.post(
         "https://api.assortsmachinetools.com/api/product",
         formData
       );
+
       if (res.status === 200) {
         toast.success("New Product created");
         navigate("/all-products");
@@ -136,6 +139,22 @@ const AddProduct = () => {
       <div className="d-form">
         <form onSubmit={handleSubmit} className="mt-4">
           <div className="row">
+            {/* 🔹 SKU FIELD */}
+            <div className="col-md-4 mb-3">
+              <label htmlFor="">
+                SKU / Item Code <sup className="text-danger">*</sup>
+              </label>
+              <input
+                type="text"
+                name="sku"
+                onChange={getInputData}
+                value={data.sku}
+                className="form-control"
+                placeholder="Enter product code"
+                required
+              />
+            </div>
+
             <div className="col-md-4">
               <label htmlFor="">
                 Product Name <sup className="text-danger">*</sup>
@@ -150,6 +169,7 @@ const AddProduct = () => {
                 required
               />
             </div>
+
             <div className="col-md-4 mb-3">
               <label htmlFor="category">
                 Select Category <sup className="text-danger">*</sup>
@@ -170,6 +190,7 @@ const AddProduct = () => {
                 ))}
               </select>
             </div>
+
             <div className="col-md-4 mb-3">
               <label htmlFor="category">
                 Select SubCategory <sup className="text-danger">*</sup>
@@ -190,6 +211,7 @@ const AddProduct = () => {
                 ))}
               </select>
             </div>
+
             <div className="col-md-12 mb-3">
               <label htmlFor="details">
                 Product Details <sup className="text-danger">*</sup>
@@ -204,6 +226,7 @@ const AddProduct = () => {
               ></textarea>
             </div>
           </div>
+
           <div className="row">
             {/* File input fields */}
             <div className="col-md-3 mb-3">
@@ -220,14 +243,13 @@ const AddProduct = () => {
             </div>
             <div className="col-md-3 mb-3">
               <label htmlFor="pic2" className="form-label">
-                Picture 2: 
+                Picture 2:
               </label>
               <input
                 type="file"
                 name="image2"
                 onChange={getInputfile}
                 className="form-control"
-             
               />
             </div>
             <div className="col-md-3 mb-3">
@@ -239,7 +261,6 @@ const AddProduct = () => {
                 name="image3"
                 onChange={getInputfile}
                 className="form-control"
-               
               />
             </div>
             <div className="col-md-3 mb-3">
@@ -251,10 +272,10 @@ const AddProduct = () => {
                 name="image4"
                 onChange={getInputfile}
                 className="form-control"
-           
               />
             </div>
           </div>
+
           <div className="">
             <label>
               Product Details: <sup className="text-danger">*</sup>
@@ -267,6 +288,7 @@ const AddProduct = () => {
               required
             />
           </div>
+
           <div
             style={{
               marginTop: 20,
@@ -289,6 +311,7 @@ const AddProduct = () => {
             />
             <label htmlFor="active">New Product Launch</label>
           </div>
+
           <div
             style={{
               marginTop: 20,
@@ -311,6 +334,7 @@ const AddProduct = () => {
             />
             <label htmlFor="active">Hot Product</label>
           </div>
+
           <button
             type="submit"
             className="mybtnself"

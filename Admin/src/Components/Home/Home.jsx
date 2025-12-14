@@ -32,46 +32,62 @@ import AllSubscription from "../../Pages/Subscripiton/AllSubscription";
 import AllCartEnquiry from "../../Pages/CartEnquiry/AllCartEnquiry";
 import ResetPassword from "../../Pages/ResetPassword/ResetPassword";
 import axios from "axios";
+
+// 🔹 CSV import page
+import ImportProductsCsv from "../../Pages/ImportProductsCsv";
+
 const Home = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const navigate = useNavigate();
+
   const checkAuth = async () => {
     const currentPath = window.location.pathname;
+
+    // allow reset-password page without auth redirect
     if (currentPath.startsWith("/reset-password")) {
       return;
     }
-  
-    const token = localStorage.getItem('token');
- 
+
+    const token = localStorage.getItem("token");
+
     if (!token) {
-      navigate('/login');
+      navigate("/login");
       return;
     }
+
     try {
-  const res =   await axios.post('https://api.assortsmachinetools.com/api/v1/auth/verify',{}, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-     if(res.data.success){
-      setIsAuthenticated(true);
-      navigate('/dashboard');
-     }
-      
+      const res = await axios.post(
+        "https://api.assortsmachinetools.com/api/v1/auth/verify",
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (res.data.success) {
+        // ✅ Just mark as authenticated; don't force redirect to /dashboard
+        setIsAuthenticated(true);
+        // If you WANT auto-redirect only when on / or /login, you could do:
+        // if (currentPath === "/" || currentPath === "/login") {
+        //   navigate("/dashboard");
+        // }
+      }
     } catch (err) {
       setIsAuthenticated(false);
-      // localStorage.removeItem('token');
-      navigate('/login');
+      navigate("/login");
     }
   };
+
   useEffect(() => {
     checkAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  
+
   return (
     <>
-  
       {isAuthenticated ? (
         <>
           <Header />
@@ -79,7 +95,6 @@ const Home = () => {
             <Routes>
               <Route path="/dashboard" element={<Dashboard />} />
 
-            
               {/* Category Routes */}
               <Route path="/all-category" element={<AllCategory />} />
               <Route path="/add-category" element={<AddCategory />} />
@@ -89,6 +104,12 @@ const Home = () => {
               <Route path="/all-products" element={<AllProduct />} />
               <Route path="/add-product" element={<AddProduct />} />
               <Route path="/edit-product/:_id" element={<EditProduct />} />
+
+              {/* 🔹 NEW: Import Products CSV */}
+              <Route
+                path="/import-products-csv"
+                element={<ImportProductsCsv />}
+              />
 
               {/* User Routes */}
               <Route path="/all-users" element={<AllUsers />} />
@@ -116,7 +137,7 @@ const Home = () => {
                 element={<EditShopBanner />}
               />
 
-              {/* Shop Banner Routes */}
+              {/* Blog Routes */}
               <Route path="/all-blog" element={<AllBlogs />} />
               <Route path="/add-blog" element={<AddBlogs />} />
               <Route path="/edit-blog/:id" element={<EditBlogs />} />
@@ -138,9 +159,9 @@ const Home = () => {
         <Routes>
           <Route path="/*" element={<Login />} />
           <Route
-                path="/reset-password/:id/:token"
-                element={<ResetPassword />}
-              />
+            path="/reset-password/:id/:token"
+            element={<ResetPassword />}
+          />
         </Routes>
       )}
     </>

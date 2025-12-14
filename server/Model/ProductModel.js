@@ -1,55 +1,36 @@
-const mongoose = require("mongoose")
+const mongoose = require("mongoose");
 
 const productSchema = new mongoose.Schema({
-    categoryname: {
-        type: String,
-        required: [true, "CategoryName is must Required"]
-    },
-    subcategoryName:{
-        type:String,
-        required:[true,"Subcategory is must required"]
-    },
-    details:{
-        type:String,
-        required:[true,"Details is must required"]
-    },
-    productname:{
-        type:String,
-        required:[true,"Productname is must required"]
-    },
-    image1:{
-        type:String,
-        required:[true,"Image is must required"]
-    },
-    image2:{
-        type:String,
-        // required:[true,"Image is must required"]
-    },
-    image3:{
-        type:String,
-        // required:[true,"Image is must required"]
-    },
-    image4:{
-        type:String,
-        // required:[true,"Image is must required"]
-    },
-    tableData:{
-        type:String
-    },
-    active:{
-        type:Boolean,
-        default:false
-    },
-    hotProduct:{
-        type:Boolean,
-        default:false
-    },
-})
+  sku: {
+    type: String,
+    required: [true, "SKU is must required"],
+    unique: true,
+  },
+  categoryname: {
+    type: String,
+    required: true,
+  },
+  subcategoryName: {
+    type: String,
+    required: true,
+  },
+  details: {
+    type: String,
+    required: true,
+  },
+  productname: {
+    type: String,
+    required: true,
+  },
+  image1: { type: String, required: true },
+  image2: String,
+  image3: String,
+  image4: String,
+  tableData: String,
+  active: { type: Boolean, default: false },
+  hotProduct: { type: Boolean, default: false },
+});
 
-const product = mongoose.model("product" , productSchema)
+const product = mongoose.model("product", productSchema);
 
-
-module.exports = {
-    product,
-    productSchema
-  };
+module.exports = { product, productSchema };
