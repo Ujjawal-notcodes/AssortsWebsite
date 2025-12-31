@@ -1,7 +1,16 @@
 @import url("https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap");
 
+/* =====================
+   ROOT & GLOBAL STYLES
+===================== */
+
 :root {
   --font-family-poppin: "Poppins", sans-serif;
+  --brand-teal: #2aa9b5;
+  --text-dark: #1f2933;
+  --text-muted: #4b5563;
+  --border-light: #e5e7eb;
+  --bg-light: #f5f7f8;
 }
 
 body {
@@ -9,37 +18,165 @@ body {
   margin: 0;
   padding: 0;
   background-color: rgba(128, 128, 128, 0.073);
+  color: var(--text-dark);
 }
+
+/* =====================
+   TOP UTILITY BAR — FINAL HARD RESET
+===================== */
+
+.icons.MuiBox-root {
+  padding: 3px 0 !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  line-height: 1 !important;
+  align-items: center;
+}
+
+/* Email + links */
+.icons p,
+.icons a {
+  font-size: 13px !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* SVG icons */
+.icons svg {
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  vertical-align: middle;
+}
+
+/* =====================
+   GOOGLE TRANSLATE — REAL FIX
+===================== */
+
+/* Force container height */
+#google_translate_element {
+  height: 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  overflow: hidden !important;
+}
+
+/* Translate widget */
+.goog-te-gadget,
+.goog-te-gadget-simple {
+  height: 18px !important;
+  line-height: 18px !important;
+  font-size: 12px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* 🔴 THIS WAS MISSING — REMOVE HEIGHT-CREATING IMAGES */
+.goog-te-gadget img {
+  display: none !important;
+}
+
+/* Translate text */
+.goog-te-gadget span {
+  font-size: 12px !important;
+  line-height: 18px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* =====================
+   BREADCRUMB / PAGE HEADER
+===================== */
 
 .bread {
-  background-image: url("./images/bannerImage.jpg");
-  color: white;
-  height: 100%;
+  background-color: var(--bg-light);
+  background-image: none;
   width: 100%;
+  padding: 50px 0;
+  border-bottom: 1px solid var(--border-light);
 }
-.bread .breadcrumb-item a {
-  color: white;
+
+.bread .overlay {
+  background: transparent !important;
+}
+
+.bread h2 {
+  color: var(--text-dark);
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.breadCrumb_names {
+  font-size: 16px;
+}
+
+.bread .breadcrumb-item a,
+.breadCrumb_names a {
+  color: var(--text-muted);
+  font-weight: 500;
   text-decoration: none;
 }
-.breadCrumb_names {
-  font-size: 20px;
-}
-.breadCrumb_names a {
-  color: white;
+
+.breadCrumb_names a:hover {
+  color: var(--brand-teal);
 }
 
-.language-selector .goog-te-gadget {
-  font-size: 14px;
-  color: #fff;
-  font-weight: 500;
+.breadCrumb_names li {
+  color: var(--text-muted);
 }
 
-.language-selector select {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid #ccc;
-  background-color: #fff;
-  color: #333;
-  cursor: pointer;
-  appearance: none;
+/* =====================
+   PRODUCT TITLE
+===================== */
+
+p.name,
+p.name b {
+  color: #1f2933 !important;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.2px;
+}
+
+@media (min-width: 768px) {
+  p.name {
+    font-size: 32px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  p.name {
+    font-size: 26px !important;
+  }
+}
+
+/* =====================
+   UTILITIES
+===================== */
+
+a {
+  transition: color 0.2s ease;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+/* =====================
+   SOCIAL ICON SIZE FIX
+===================== */
+
+/* Target ONLY social media icons */
+.icons a svg {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 18px !important;
+}
+
+/* Keep email icon slightly smaller */
+.icons .MuiSvgIcon-root[data-testid="EmailIcon"] {
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
 }
