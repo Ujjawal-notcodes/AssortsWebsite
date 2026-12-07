@@ -1,41 +1,59 @@
 import React, { useEffect, useState } from "react";
-import { Container, Grid, Typography } from "@mui/material";
+import { Button, Container, Grid, Typography } from "@mui/material";
 import "../../Pages/CategoryPage/categoryPage.css";
 import { Link, useParams } from "react-router-dom";
 import axios from "axios";
 import Metatag from "../../Component/MetaTags/Metatag";
+import { getOptimizedImageUrl } from "../../utils/cloudinary";
+import { ProductGridSkeleton } from "../Skeletons/ProductSkeleton";
+
+const PAGE_SIZE = 20;
 
 const AllSubcategoryProduct = () => {
   const { subcategoryName } = useParams();
   const [data, setData] = useState([]);
-
-  const getAllProductData = async () => {
-    try {
-      const res = await axios.get(
-        "https://api.assortsmachinetools.com/api/product"
-      );
-
-      const resData = res.data.data;
-
-      const filterData = resData.filter(
-        (item) =>
-          item.subcategoryName?.toLowerCase().trim() ===
-          subcategoryName.toLowerCase().trim()
-      );
-
-      setData(filterData);
-    } catch (error) {
-      console.log(error);
-    }
-  };
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ totalPages: 1, hasNextPage: false, hasPrevPage: false });
 
   useEffect(() => {
-    getAllProductData();
+    setPage(1);
   }, [subcategoryName]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+
+    axios
+      .get(
+        `https://api.assortsmachinetools.com/api/product?subcategory=${encodeURIComponent(
+          subcategoryName
+        )}&page=${page}&limit=${PAGE_SIZE}`,
+        { signal: controller.signal }
+      )
+      .then((res) => {
+        setData(Array.isArray(res.data?.data) ? res.data.data : []);
+        if (res.data?.pagination) {
+          setPagination(res.data.pagination);
+        }
+      })
+      .catch((error) => {
+        if (!axios.isCancel(error)) {
+          console.log(error);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [subcategoryName, page]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  }, [subcategoryName, page]);
 
   return (
     <>
@@ -61,57 +79,89 @@ const AllSubcategoryProduct = () => {
               <u>{subcategoryName} Products</u>
             </Typography>
 
-            {data.length > 0 ? (
-              <Grid container spacing={2}>
-                {data.map((item, index) => (
-                  <Grid item xs={6} sm={6} md={3} key={index}>
-                    <article className="card">
-                      <Link
-                        to={`/our-category/category/product-name/${item._id}`}
-                      >
-                        <div className="card__img">
-                          <img
-                            src={
-                              item.image1.includes("cloudinary")
-                                ? item.image1
-                                : `https://api.assortsmachinetools.com/${item.image1}`
-                            }
-                            alt={item.name}
-                          />
-                        </div>
-                        <div className="card__name">
-                          <p style={{ margin: "0" }}>
-                            {item.categoryname.length > 15
-                              ? `${item.categoryname.substring(0, 15)}...`
-                              : item.categoryname}
-                          </p>
-                        </div>
-                        <div
-                          className="CardContentBottom"
-                          style={{
-                            textAlign: "center",
-                            position: "relative",
-                            fontSize: "12px",
-                          }}
+            {loading ? (
+              <ProductGridSkeleton count={8} md={3} />
+            ) : data.length > 0 ? (
+              <>
+                <Grid container spacing={2}>
+                  {data.map((item, index) => (
+                    <Grid item xs={6} sm={6} md={3} key={item._id || index}>
+                      <article className="card">
+                        <Link
+                          to={`/our-category/category/product-name/${item._id}`}
                         >
-                          <p
+                          <div className="card__img">
+                            <img
+                              src={getOptimizedImageUrl(item.image1, { width: 400 })}
+                              alt={item.productname || item.name}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </div>
+                          <div className="card__name">
+                            <p style={{ margin: "0" }}>
+                              {item.categoryname.length > 15
+                                ? `${item.categoryname.substring(0, 15)}...`
+                                : item.categoryname}
+                            </p>
+                          </div>
+                          <div
+                            className="CardContentBottom"
                             style={{
-                              color: "white",
-                              maxWidth: "70%",
-                              margin: "auto",
-                              marginBottom: "10px",
+                              textAlign: "center",
+                              position: "relative",
+                              fontSize: "12px",
                             }}
                           >
-                            {item.productname.length > 50
-                              ? `${item.productname.substring(0, 50)}...`
-                              : item.productname}
-                          </p>
-                        </div>
-                      </Link>
-                    </article>
-                  </Grid>
-                ))}
-              </Grid>
+                            <p
+                              style={{
+                                color: "white",
+                                maxWidth: "70%",
+                                margin: "auto",
+                                marginBottom: "10px",
+                              }}
+                            >
+                              {item.productname.length > 50
+                                ? `${item.productname.substring(0, 50)}...`
+                                : item.productname}
+                            </p>
+                          </div>
+                        </Link>
+                      </article>
+                    </Grid>
+                  ))}
+                </Grid>
+
+                {pagination.totalPages > 1 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      gap: "12px",
+                      marginTop: "24px",
+                    }}
+                  >
+                    <Button
+                      variant="contained"
+                      disabled={!pagination.hasPrevPage}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Typography style={{ color: "#1d2c59", fontWeight: 600 }}>
+                      Page {page} of {pagination.totalPages}
+                    </Typography>
+                    <Button
+                      variant="contained"
+                      disabled={!pagination.hasNextPage}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                )}
+              </>
             ) : (
               <Typography
                 variant="h4"

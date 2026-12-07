@@ -1,0 +1,22 @@
+.assorts-skeleton {
+  background: linear-gradient(90deg, #e7edf5 25%, #f4f7fb 50%, #e7edf5 75%);
+  background-size: 200% 100%;
+  animation: assorts-shimmer 1.3s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+@keyframes assorts-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.assorts-skeleton-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}

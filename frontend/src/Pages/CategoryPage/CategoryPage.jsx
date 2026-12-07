@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, Container, Grid, Modal, Typography } from "@mui/material";
+import { Container, Grid, Modal, Typography } from "@mui/material";
 import "../CategoryPage/categoryPage.css";
 import KeyboardDoubleArrowRightIcon from "@mui/icons-material/KeyboardDoubleArrowRight";
 import { Link, useNavigate } from "react-router-dom";
@@ -7,59 +7,65 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import PhoneInput from "react-phone-input-2";
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { getCategories, getSubcategories } from "../../utils/catalogCache";
+import { getOptimizedImageUrl } from "../../utils/cloudinary";
+import { HotProductsSkeleton, ProductGridSkeleton } from "../../Component/Skeletons/ProductSkeleton";
 
 const CategoryPage = () => {
   const [data, setData] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [catLoading, setCatLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const navigate = useNavigate();
+
   const navigateToProduct = (id) => {
     navigate(`/our-category/category/product-name/${id}`);
   };
-  const getApiData = async () => {
-    try {
-      let res = await axios.get(
-        "https://api.assortsmachinetools.com/api/subcategory"
-      );
-      const newData = res.data.data;
-
-      const groupedData = newData.reduce((acc, item) => {
-        if (!acc[item.categoryname]) {
-          acc[item.categoryname] = [];
-        }
-        acc[item.categoryname].push(item);
-        return acc;
-      }, {});
-
-      const groupedArray = Object.keys(groupedData)
-        .map((key) => ({
-          name: key,
-          items: groupedData[key],
-        }))
-        .reverse();
-
-      setCategories(groupedArray);
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const getCategorydata = async () => {
-    try {
-      let res = await axios.get(
-        "https://api.assortsmachinetools.com/api/category"
-      );
-      setData(res.data.data);
-    } catch (error) {
-      console.log(error);
-    }
-  };
 
   useEffect(() => {
-    getApiData();
-    getCategorydata();
+    let active = true;
+
+    getSubcategories()
+      .then((newData) => {
+        if (!active) return;
+        const groupedData = newData.reduce((acc, item) => {
+          if (!acc[item.categoryname]) {
+            acc[item.categoryname] = [];
+          }
+          acc[item.categoryname].push(item);
+          return acc;
+        }, {});
+
+        const groupedArray = Object.keys(groupedData)
+          .map((key) => ({
+            name: key,
+            items: groupedData[key],
+          }))
+          .reverse();
+
+        setCategories(groupedArray);
+      })
+      .catch((error) => {
+        console.log(error);
+      });
+
+    getCategories()
+      .then((catData) => {
+        if (!active) return;
+        setData(catData);
+      })
+      .catch((error) => {
+        console.log(error);
+      })
+      .finally(() => {
+        if (active) setCatLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleMouseEnter = (index) => {
@@ -80,30 +86,66 @@ const CategoryPage = () => {
   };
 
   const [newProduct, setNewProduct] = useState([]);
+  const [hotLoading, setHotLoading] = useState(true);
+  const [hotPage, setHotPage] = useState(1);
+  const [hotHasNext, setHotHasNext] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const getApiDataNewLanch = async () => {
-    try {
-      const res = await axios.get(
-        "https://api.assortsmachinetools.com/api/hot-product"
-      );
-      if (res.status === 200) {
-        const data = res.data.data;
-        const filterData = data.filter((x) => x.hotProduct === true);
-        setNewProduct(filterData.length > 0 ? filterData : []); // Set as an array, even if empty
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
 
   useEffect(() => {
-    getApiDataNewLanch();
-  }, [newProduct.length]);
+    const controller = new AbortController();
+    setHotLoading(true);
 
-  // Handle next and previous buttons
-  const handleNext = () => {
-    if (currentIndex + 2 < newProduct.length) {
-      setCurrentIndex(currentIndex + 2);
+    axios
+      .get("https://api.assortsmachinetools.com/api/hot-product?page=1&limit=12", {
+        signal: controller.signal,
+      })
+      .then((res) => {
+        if (res.status === 200) {
+          const rows = Array.isArray(res.data?.data) ? res.data.data : [];
+          setNewProduct(rows);
+          setHotPage(1);
+          setHotHasNext(Boolean(res.data?.pagination?.hasNextPage));
+        }
+      })
+      .catch((error) => {
+        if (!axios.isCancel(error)) {
+          console.log(error);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setHotLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const handleNext = async () => {
+    const nextIdx = currentIndex + 2;
+    if (nextIdx < newProduct.length) {
+      setCurrentIndex(nextIdx);
+      return;
+    }
+
+    if (hotHasNext) {
+      try {
+        const nextPage = hotPage + 1;
+        const res = await axios.get(
+          `https://api.assortsmachinetools.com/api/hot-product?page=${nextPage}&limit=12`
+        );
+        const moreRows = Array.isArray(res.data?.data) ? res.data.data : [];
+        if (moreRows.length > 0) {
+          setNewProduct((prev) => [...prev, ...moreRows]);
+          setHotPage(nextPage);
+          setHotHasNext(Boolean(res.data?.pagination?.hasNextPage));
+          setCurrentIndex(nextIdx);
+        } else {
+          setHotHasNext(false);
+        }
+      } catch (error) {
+        console.log(error);
+      }
     }
   };
 
@@ -116,7 +158,6 @@ const CategoryPage = () => {
   const displayedProducts = newProduct.slice(currentIndex, currentIndex + 2);
 
   // ====== Enquiry form Modal =======
-
   const [openEnquiryModal, setOpenEnquiryModal] = useState(false);
   const [enquiryForm, setEnquiryForm] = useState({
     productName: "",
@@ -125,11 +166,6 @@ const CategoryPage = () => {
     phone: "",
     message: "",
   });
-
-  const getInputData = (e) => {
-    const { name, value } = e.target;
-    setEnquiryForm({ ...enquiryForm, [name]: value });
-  };
 
   const handleEnquirySubmit = async (e) => {
     e.preventDefault();
@@ -146,11 +182,11 @@ const CategoryPage = () => {
         toast.success("Enquiry sent successfully");
         setOpenEnquiryModal(false);
         setEnquiryForm({
-          productName: " ",
-          name: " ",
-          email: " ",
-          phone: " ",
-          message: " ",
+          productName: "",
+          name: "",
+          email: "",
+          phone: "",
+          message: "",
         });
       } else {
         toast.error("Failed to send enquiry");
@@ -183,7 +219,7 @@ const CategoryPage = () => {
           <div className="sidebar" onMouseLeave={handleMouseLeave}>
             {categories.map((category, index) => (
               <div
-                key={index}
+                key={category.name || index}
                 className="sidebar-category"
                 onMouseEnter={() => handleMouseEnter(index)}
               >
@@ -191,7 +227,7 @@ const CategoryPage = () => {
                 {activeCategory === index && (
                   <ul className="sidebar-items">
                     {category.items.map((item, idx) => (
-                      <li key={idx}>
+                      <li key={item._id || idx}>
                         <KeyboardDoubleArrowRightIcon />
                         <Link
                           to={`/our-category/subcategory-product/${item.subcategoryName}`}
@@ -207,59 +243,61 @@ const CategoryPage = () => {
           </div>
         </Grid>
 
-        {/* Main content area with product cards */}
+        {/* Main content area with category cards */}
         <Grid item md={7} xs={12}>
           <div style={{ backgroundColor: "white" }}>
             <div>
               <Container>
-                <Grid container spacing={2}>
-                  {data.map((item, index) => (
-                    <Grid item xs={6} sm={6} md={4} key={index}>
-                      <article className="card">
-                        <Link to={`/our-category/${item.categoryname}`}>
-                          <div className="card__img">
-                            <img
-                              src={
-                                item.image.includes("cloudinary")
-                                  ? item.image
-                                  : `https://api.assortsmachinetools.com/${item.image}`
-                              }
-                              alt={item.categoryname}
-                            />
-                          </div>
+                {catLoading ? (
+                  <ProductGridSkeleton count={6} md={4} />
+                ) : (
+                  <Grid container spacing={2}>
+                    {data.map((item, index) => (
+                      <Grid item xs={6} sm={6} md={4} key={item._id || index}>
+                        <article className="card">
+                          <Link to={`/our-category/${item.categoryname}`}>
+                            <div className="card__img">
+                              <img
+                                src={getOptimizedImageUrl(item.image, { width: 400 })}
+                                alt={item.categoryname}
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            </div>
 
-                          <div className="card__name">
-                            <p style={{ margin: "0" }}>
-                              {item.categoryname.length > 15
-                                ? `${item.categoryname.substring(0, 15)}...`
-                                : item.categoryname}
-                            </p>
-                          </div>
-                          <div
-                            className="CardContentBottom"
-                            style={{
-                              textAlign: "center",
-                              position: "relative",
-                              fontSize: "12px",
-                            }}
-                          >
-                            <p className="bottomContent" style={{}}>
-                              {item.categoryname.length > 50
-                                ? `${item.categoryname.substring(0, 50)}...`
-                                : item.categoryname}
-                            </p>
-                          </div>
-                        </Link>
-                      </article>
-                    </Grid>
-                  ))}
-                </Grid>
+                            <div className="card__name">
+                              <p style={{ margin: "0" }}>
+                                {item.categoryname.length > 15
+                                  ? `${item.categoryname.substring(0, 15)}...`
+                                  : item.categoryname}
+                              </p>
+                            </div>
+                            <div
+                              className="CardContentBottom"
+                              style={{
+                                textAlign: "center",
+                                position: "relative",
+                                fontSize: "12px",
+                              }}
+                            >
+                              <p className="bottomContent" style={{}}>
+                                {item.categoryname.length > 50
+                                  ? `${item.categoryname.substring(0, 50)}...`
+                                  : item.categoryname}
+                              </p>
+                            </div>
+                          </Link>
+                        </article>
+                      </Grid>
+                    ))}
+                  </Grid>
+                )}
               </Container>
             </div>
           </div>
         </Grid>
 
-        {/* New Product Launch Section */}
+        {/* Hot Selling Products Section */}
         <Grid item md={2} xs={12} p={0}>
           <div className="newLaunch">
             <Typography
@@ -273,11 +311,13 @@ const CategoryPage = () => {
               Hot Selling Products
             </Typography>
 
-            {newProduct && newProduct.length > 0 ? (
+            {hotLoading ? (
+              <HotProductsSkeleton count={2} />
+            ) : newProduct && newProduct.length > 0 ? (
               <div>
-                {displayedProducts?.map((product, index) => (
+                {displayedProducts.map((product, index) => (
                   <div
-                    key={index}
+                    key={product._id || index}
                     className="productCard"
                     style={{ padding: "10px" }}
                   >
@@ -289,12 +329,10 @@ const CategoryPage = () => {
                           height: "120px",
                           width: "100%",
                         }}
-                        src={
-                          product.image1.includes("cloudinary")
-                            ? product.image1
-                            : `https://api.assortsmachinetools.com/${product.image1}`
-                        }
-                        alt="New Launch Product"
+                        src={getOptimizedImageUrl(product.image1, { width: 320 })}
+                        alt={product.productname || "Hot Selling Product"}
+                        loading="lazy"
+                        decoding="async"
                         onClick={() => handleOpenModal(product)}
                       />
                     </div>
@@ -314,7 +352,7 @@ const CategoryPage = () => {
                           setOpenEnquiryModal(true);
                           setEnquiryForm((prev) => ({
                             ...prev,
-                            productName: product.productname, // auto-fill
+                            productName: product.productname,
                           }));
                         }}
                       >
@@ -348,14 +386,14 @@ const CategoryPage = () => {
                   </button>
                   <button
                     onClick={handleNext}
-                    disabled={currentIndex + 2 >= newProduct.length}
+                    disabled={currentIndex + 2 >= newProduct.length && !hotHasNext}
                     style={{
                       backgroundColor: "#181D45",
                       color: "White",
                       padding: "8px 16px",
                       borderRadius: "5px",
                       cursor:
-                        currentIndex + 2 >= newProduct.length
+                        currentIndex + 2 >= newProduct.length && !hotHasNext
                           ? "not-allowed"
                           : "pointer",
                     }}
@@ -387,41 +425,28 @@ const CategoryPage = () => {
                   boxShadow: "0 4px 20px rgba(0,0,0,0.3)",
                   borderRadius: "10px",
                   padding: "20px",
-                  maxWidth: "80vw", // increased from 100% to 90vw for better size
+                  maxWidth: "80vw",
                   maxHeight: "80vh",
-                  width: "700px", // you can adjust this value
+                  width: "700px",
                   overflow: "auto",
                 }}
               >
                 {selectedProduct && (
-                  <>
-                    <img
-                      src={
-                        selectedProduct.image1.includes("cloudinary")
-                          ? selectedProduct.image1
-                          : `https://api.assortsmachinetools.com/${selectedProduct.image1}`
-                      }
-                      alt="Product"
-                      style={{
-                        width: "100%",
-                        maxHeight: "60vh",
-                        objectFit: "contain",
-                        borderRadius: "10px",
-                      }}
-                    />
-                    {/* <Typography
-                      variant="body1"
-                      style={{ marginTop: "10px", textAlign: "center" }}
-                    >
-                      {selectedProduct.description}
-                    </Typography> */}
-                  </>
+                  <img
+                    src={getOptimizedImageUrl(selectedProduct.image1, { width: 900 })}
+                    alt={selectedProduct.productname || "Product"}
+                    style={{
+                      width: "100%",
+                      maxHeight: "60vh",
+                      objectFit: "contain",
+                      borderRadius: "10px",
+                    }}
+                  />
                 )}
               </div>
             </Modal>
 
             {/* ==== Enquiry Form Modal ======= */}
-
             <Modal
               open={openEnquiryModal}
               onClose={() => setOpenEnquiryModal(false)}
@@ -507,41 +532,40 @@ const CategoryPage = () => {
                   </div>
 
                   <div style={{ marginBottom: "15px" }}>
-  <label>Phone</label>
-  <PhoneInput
-    country={"in"} // Default country code (India)
-    value={enquiryForm.phone}
-    onChange={(value) =>
-      setEnquiryForm((prev) => ({ ...prev, phone: "+" + value }))
-    }
-    specialLabel="" // Removes the default "Phone" label
-    inputStyle={{ 
-      width: "100%",
-      padding: "8px 12px", // Adjust padding for better spacing
-      borderRadius: "5px", // Make borders rounded
-      color: "black",
-      fontSize: "16px",
-      border: "1px solid #ccc", // Add a border around the input
-    }}
-    containerStyle={{
-      width: "100%", // Ensure the container takes full width
-      display: "flex",
-      flexDirection: "row", // Aligns flag and input side by side
-      alignItems: "center", // Vertically centers the flag and input
-    }}
-    buttonStyle={{
-      borderRadius: "5px 0 0 5px", // Round left corners for flag button
-      padding: "0 0px", // Adjust flag button padding
-      height: "100%", // Ensures the button height matches the input height
-    }}
-    inputProps={{
-      name: "phone",
-      required: true,
-      autoFocus: false,
-    }}
-  />
-</div>
-
+                    <label>Phone</label>
+                    <PhoneInput
+                      country={"in"}
+                      value={enquiryForm.phone}
+                      onChange={(value) =>
+                        setEnquiryForm((prev) => ({ ...prev, phone: "+" + value }))
+                      }
+                      specialLabel=""
+                      inputStyle={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        borderRadius: "5px",
+                        color: "black",
+                        fontSize: "16px",
+                        border: "1px solid #ccc",
+                      }}
+                      containerStyle={{
+                        width: "100%",
+                        display: "flex",
+                        flexDirection: "row",
+                        alignItems: "center",
+                      }}
+                      buttonStyle={{
+                        borderRadius: "5px 0 0 5px",
+                        padding: "0 0px",
+                        height: "100%",
+                      }}
+                      inputProps={{
+                        name: "phone",
+                        required: true,
+                        autoFocus: false,
+                      }}
+                    />
+                  </div>
 
                   <div style={{ marginBottom: "15px" }}>
                     <label>Message</label>
@@ -575,7 +599,6 @@ const CategoryPage = () => {
                       borderRadius: "5px",
                       cursor: "pointer",
                     }}
-                    onClick={getInputData}
                   >
                     Send Enquiry
                   </button>

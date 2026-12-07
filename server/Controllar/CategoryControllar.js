@@ -4,10 +4,17 @@ const path = require("path");
 const { uploadImage, deleteImage } = require("../Cloudnary/Cloudnary");
 const subcategory = require("../Model/SubcategoryModel");
 const { product } = require("../Model/ProductModel");
+const {
+    getCached,
+    setCached,
+    invalidateCatalogCache,
+} = require("../utils/productCache");
+
+const CACHE_TTL_MS = 120_000;
 
 const createRecord = async (req, res) => {
     try {
-        const { categoryname,active } = req.body;
+        const { categoryname, active } = req.body;
         if (!categoryname) {
             return res.status(403).json({
                 success: false,
@@ -16,14 +23,15 @@ const createRecord = async (req, res) => {
         } else {
             const data = new productCategory({ categoryname });
             if (req.file) {
-                const localPath =req.file.path;
-           const url = await uploadImage(localPath, "category")
+                const localPath = req.file.path;
+                const url = await uploadImage(localPath, "category")
                 data.image = url;
             }
-            if(active){
+            if (active) {
                 data.active = active;
             }
             await data.save();
+            invalidateCatalogCache();
             res.status(200).json({
                 success: true,
                 mess: "New Category created",
@@ -40,13 +48,22 @@ const createRecord = async (req, res) => {
 
 const getRecord = async (req, res) => {
     try {
-        let data = await productCategory.find();
+        const cacheKey = "categories:all";
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        let data = await productCategory.find().lean();
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "All Category found",
                 data: data
-            });
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload);
         } else {
             res.status(403).json({
                 success: true,
@@ -63,13 +80,22 @@ const getRecord = async (req, res) => {
 
 const getSingleRecord = async (req, res) => {
     try {
-        let data = await productCategory.findOne({ _id: req.params._id });
+        const cacheKey = `categories:one:${req.params._id}`;
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        let data = await productCategory.findOne({ _id: req.params._id }).lean();
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "Category Found",
                 data: data
-            });
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload);
         } else {
             res.status(403).json({
                 success: true,
@@ -88,40 +114,35 @@ const updateRecord = async (req, res) => {
     try {
         let data = await productCategory.findOne({ _id: req.params._id });
         if (data) {
-            data.categoryname =  data.categoryname;
+            data.categoryname = data.categoryname;
             data.active = req.body.active ?? data.active;
             if (req.body.categoryname && req.body.categoryname.trim() !== data.categoryname.trim()) {
                 const oldName = data.categoryname.trim();
                 const newName = req.body.categoryname.trim();
-            
+
                 await subcategory.updateMany(
                     { categoryname: oldName },
                     { $set: { categoryname: newName } }
                 );
-            
+
                 await product.updateMany(
                     { categoryname: oldName },
                     { $set: { categoryname: newName } }
                 );
-            
+
                 data.categoryname = newName;
             }
-            
+
             if (req.file) {
-                // Delete the old image from local storage
                 if (data.image) {
-                    // const oldImagePath = path.join(__dirname, "..", data.image);
-                    // if (fs.existsSync(oldImagePath)) {
-                    //     fs.unlinkSync(oldImagePath);
-                    // }
-                 await deleteImage(data.image);
+                    await deleteImage(data.image);
                 }
-                // Save new image path
                 const localPath = req.file.path
                 const url = await uploadImage(localPath, "category");
                 data.image = url;
             }
             await data.save();
+            invalidateCatalogCache();
             res.status(200).json({
                 success: true,
                 mess: "Category Updated Successfully",
@@ -145,15 +166,11 @@ const deleteRecord = async (req, res) => {
     try {
         let data = await productCategory.findOne({ _id: req.params._id });
         if (data) {
-            // Delete the image from local storage
             if (data.image) {
-                // const imagePath = path.join(__dirname, "..", data.image);
-                // if (fs.existsSync(imagePath)) {
-                //     fs.unlinkSync(imagePath);
-                // }
                 await deleteImage(data.image);
             }
             await data.deleteOne();
+            invalidateCatalogCache();
             res.status(200).json({
                 success: true,
                 mess: "Record deleted"
@@ -172,23 +189,31 @@ const deleteRecord = async (req, res) => {
     }
 };
 
-const newLauchCategory = async (req, res) => {        
+const newLauchCategory = async (req, res) => {
     try {
-        let data = await productCategory.find({active:true});
+        const cacheKey = "categories:active";
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        let data = await productCategory.find({ active: true }).lean();
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "All Category found",
                 data: data
-            });
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload);
         } else {
             res.status(403).json({
                 success: true,
                 mess: "Category Not Found"
             });
         }
-    }
-    catch (error) {
+    } catch (error) {
         res.status(500).json({
             success: false,
             mess: "Internal server error"
@@ -199,15 +224,22 @@ const newLauchCategory = async (req, res) => {
 const getSubCategoryById = async (req, res) => {
     try {
         const { categoryname } = req.params;
-    
-        const subcategories = await subcategory.find({ categoryname });
-    
+        const cacheKey = `categories:sub:${categoryname}`;
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        const subcategories = await subcategory.find({ categoryname }).lean();
+        setCached(cacheKey, subcategories, CACHE_TTL_MS);
         res.status(200).json(subcategories);
-      } catch (error) {
+    } catch (error) {
         console.error("Error fetching subcategories:", error);
         res.status(500).json({ message: "Internal server error" });
-      }
+    }
 };
+
 module.exports = {
     createRecord,
     getRecord,

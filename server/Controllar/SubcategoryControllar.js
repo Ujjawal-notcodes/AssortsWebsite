@@ -1,32 +1,38 @@
 const { deleteImage, uploadImage } = require("../Cloudnary/Cloudnary")
 const { product } = require("../Model/ProductModel")
 const subcategory = require("../Model/SubcategoryModel")
+const {
+    getCached,
+    setCached,
+    invalidateCatalogCache,
+} = require("../utils/productCache");
+
+const CACHE_TTL_MS = 120_000;
 
 const createSubcategory = async (req, res) => {
     try {
         const { categoryname, subcategoryName } = req.body
-      
+
         if (!categoryname || !subcategoryName) {
             return res.status(401).json({
                 success: false,
                 mess: "Fill all required feild"
             })
-        }
-        
-        else {
-           if(!req.file){
-            return res.status(401).json({
-                success: false,
-                mess: "provide image"
-            })
-           }
+        } else {
+            if (!req.file) {
+                return res.status(401).json({
+                    success: false,
+                    mess: "provide image"
+                })
+            }
             const data = new subcategory({ categoryname, subcategoryName })
-            if(req.file) {
+            if (req.file) {
                 const localPath = req.file.path
                 const url = await uploadImage(localPath, "subcategory")
-               data.image = url
+                data.image = url
             }
             await data.save()
+            invalidateCatalogCache();
             res.status(200).json({
                 success: true,
                 mess: "New Subcategory Created"
@@ -43,16 +49,24 @@ const createSubcategory = async (req, res) => {
 
 const getSubcategory = async (req, res) => {
     try {
-        let data = await subcategory.find()
-      
+        const cacheKey = "subcategories:all";
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        let data = await subcategory.find().lean()
+
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "Subcategory Found successfully",
                 data: data
-            })
-        }
-        else {
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload)
+        } else {
             res.status(403).json({
                 success: false,
                 mess: "Subcategory not found"
@@ -69,15 +83,23 @@ const getSubcategory = async (req, res) => {
 
 const getSingleSubcategory = async (req, res) => {
     try {
-        let data = await subcategory.findOne({ _id: req.params._id })
+        const cacheKey = `subcategories:one:${req.params._id}`;
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        let data = await subcategory.findOne({ _id: req.params._id }).lean()
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "Subcategory Found successfully",
                 data: data
-            })
-        }
-        else {
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload)
+        } else {
             res.status(403).json({
                 success: false,
                 mess: "Subcategory not found"
@@ -96,17 +118,17 @@ const deleteSubcategory = async (req, res) => {
     try {
         let data = await subcategory.findOne({ _id: req.params._id })
         if (data) {
-            if(data.image) {
+            if (data.image) {
                 await deleteImage(data.image)
             }
             await data.deleteOne()
+            invalidateCatalogCache();
             res.status(200).json({
                 success: true,
                 mess: "Subcategory Deleted successfully",
                 data: data
             })
-        }
-        else {
+        } else {
             res.status(403).json({
                 success: false,
                 mess: "Subcategory not found"
@@ -137,7 +159,6 @@ const updateSubcategory = async (req, res) => {
 
             data.categoryname = req.body.categoryname ?? data.categoryname;
 
-            // Sync subcategory name to products if it has changed
             if (req.body.subcategoryName && req.body.subcategoryName !== data.subcategoryName) {
                 await product.updateMany(
                     { subcategoryName: data.subcategoryName },
@@ -147,6 +168,7 @@ const updateSubcategory = async (req, res) => {
             }
 
             await data.save();
+            invalidateCatalogCache();
 
             res.status(200).json({
                 success: true,
@@ -173,5 +195,5 @@ module.exports = {
     getSubcategory: getSubcategory,
     getSingleSubcategory: getSingleSubcategory,
     deleteSubcategory: deleteSubcategory,
-    updateSubcategory:updateSubcategory
+    updateSubcategory: updateSubcategory
 }

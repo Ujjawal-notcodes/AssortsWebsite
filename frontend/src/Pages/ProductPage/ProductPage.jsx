@@ -1,42 +1,53 @@
 import React, { useEffect, useState } from "react";
 import Slider from "react-slick";
-import { Container, Typography } from "@mui/material";
 import "../ProductPage/ProductPage.css";
 import axios from "axios";
+import { getOptimizedImageUrl } from "../../utils/cloudinary";
 
 function ProductPage() {
   const [data, setData] = useState([]);
 
-  const getBannerData = async () => {
-    try {
-      let res = await axios.get("https://api.assortsmachinetools.com/api/banner");
-      console.log(res);
-      setData(res.data.data);
-    } catch (error) {
-      console.log(error);
-    }
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get("https://api.assortsmachinetools.com/api/banner", {
+        signal: controller.signal,
+      })
+      .then((res) => {
+        setData(Array.isArray(res.data?.data) ? res.data.data : []);
+      })
+      .catch((error) => {
+        if (!axios.isCancel(error)) {
+          console.log(error);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   const settingsCarousel = {
     dots: true,
-    infinite: true,
-    autoplay: true,
+    infinite: data.length > 1,
+    autoplay: data.length > 1,
     slidesToShow: 1,
     slidesToScroll: 1,
     autospeed: 2000,
     speed: 500,
   };
 
-  useEffect(() => {
-    getBannerData();
-  }, []);
-
   return (
     <div>
       <Slider style={{ width: "100%", overflow: "hidden" }} {...settingsCarousel}>
         {data.map((banner, index) => (
-          <div key={index}>
-            <img width={"100%"} src={banner.image.includes("cloudinary") ? banner.image : `https://api.assortsmachinetools.com/${banner.image}`} alt={`banner-${index}`} />
+          <div key={banner._id || index}>
+            <img
+              width={"100%"}
+              src={getOptimizedImageUrl(banner.image, { width: 1600 })}
+              alt={`banner-${index}`}
+              loading={index === 0 ? "eager" : "lazy"}
+              fetchPriority={index === 0 ? "high" : "auto"}
+              decoding="async"
+            />
           </div>
         ))}
       </Slider>
@@ -44,4 +55,4 @@ function ProductPage() {
   );
 }
 
-export default ProductPage;
+export default React.memo(ProductPage);

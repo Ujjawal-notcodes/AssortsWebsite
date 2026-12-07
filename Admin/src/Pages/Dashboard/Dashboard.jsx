@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { FaList, FaTags, FaBoxOpen, FaImage, FaEnvelope, FaRocket } from 'react-icons/fa';
-import './dashboard.css'; // Import the external CSS file
+import './dashboard.css';
 import { Link } from 'react-router-dom';
 
 const Dashboard = () => {
@@ -11,7 +11,6 @@ const Dashboard = () => {
   const [banner, setBanner] = useState(0);
   const [contactEnquiries, setContactEnquiries] = useState(0);
   const [newLanch, setNewLanch] = useState(0);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchDashboardData();
@@ -19,19 +18,30 @@ const Dashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      const categoryRes = await axios.get('https://api.assortsmachinetools.com/api/category');
-      const subcategoryRes = await axios.get('https://api.assortsmachinetools.com/api/subcategory');
-      const productRes = await axios.get('https://api.assortsmachinetools.com/api/product');
-      const banner = await axios.get('https://api.assortsmachinetools.com/api/banner');
-      const contactEnquiryRes = await axios.get('https://api.assortsmachinetools.com/api/contact');
-      const newlanchdata = await axios.get('https://api.assortsmachinetools.com/api/get-all-enquiry');
+      const [
+        categoryRes,
+        subcategoryRes,
+        productRes,
+        bannerRes,
+        contactEnquiryRes,
+        newlanchdata,
+      ] = await Promise.all([
+        axios.get('https://api.assortsmachinetools.com/api/category'),
+        axios.get('https://api.assortsmachinetools.com/api/subcategory'),
+        axios.get('https://api.assortsmachinetools.com/api/product?limit=1'),
+        axios.get('https://api.assortsmachinetools.com/api/banner'),
+        axios.get('https://api.assortsmachinetools.com/api/contact'),
+        axios.get('https://api.assortsmachinetools.com/api/get-all-enquiry'),
+      ]);
 
-      setCategories(categoryRes.data.data.length);
-      setSubcategories(subcategoryRes.data.data.length);
-      setProducts(productRes.data.data.length);
-      setBanner(banner.data.data.length);
-      setNewLanch(newlanchdata.data.data.length);
-      setContactEnquiries(contactEnquiryRes.data.data.length);
+      setCategories(categoryRes.data?.data?.length || 0);
+      setSubcategories(subcategoryRes.data?.data?.length || 0);
+      setProducts(
+        productRes.data?.pagination?.total ?? productRes.data?.data?.length ?? 0
+      );
+      setBanner(bannerRes.data?.data?.length || 0);
+      setNewLanch(newlanchdata.data?.data?.length || 0);
+      setContactEnquiries(contactEnquiryRes.data?.data?.length || 0);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     }

@@ -19,6 +19,7 @@ productRouter.put("/product/:_id", uploader.fields([
     { name: "image4", maxCount: 1 },
 ]), updateProduct)
 productRouter.get("/new-lanch-product", newLanchProduct)
+productRouter.get("/new-launch-product", newLanchProduct)
 productRouter.get("/hot-product", hotProduct)
 
 module.exports = productRouter

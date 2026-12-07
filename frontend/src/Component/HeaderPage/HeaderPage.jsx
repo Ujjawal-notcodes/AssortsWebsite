@@ -14,6 +14,7 @@ import TwitterIcon from "@mui/icons-material/Twitter";
 import EmailIcon from "@mui/icons-material/Email";
 
 import axios from "axios";
+import { getCategories, getSubcategories } from "../../utils/catalogCache";
 import InstagramIcon from "@mui/icons-material/Instagram";
 import LanguageSelector from "../LanguageSelector";
 const HeaderPage = () => {
@@ -27,78 +28,69 @@ const HeaderPage = () => {
   const [filteredResults, setFilteredResults] = useState([]);
   const navigate = useNavigate();
 
-  // Fetch and set categories
-  const getApiData = async () => {
-    try {
-      const res = await axios.get(
-        "https://api.assortsmachinetools.com/api/subcategory"
-      );
-      const newData = res.data.data;
+  useEffect(() => {
+    let active = true;
+    Promise.all([getCategories(), getSubcategories()])
+      .then(([catRows, subRows]) => {
+        if (!active) return;
+        setData(catRows);
+        setSubCategory(subRows);
 
-      // Group data by category
-      const groupedData = newData.reduce((acc, item) => {
-        if (!acc[item.categoryname]) {
-          acc[item.categoryname] = [];
-        }
-        acc[item.categoryname].push(item);
-        return acc;
-      }, {});
+        const groupedData = subRows.reduce((acc, item) => {
+          if (!acc[item.categoryname]) {
+            acc[item.categoryname] = [];
+          }
+          acc[item.categoryname].push(item);
+          return acc;
+        }, {});
 
-      // Convert grouped data to array
-      const groupedArray = Object.keys(groupedData).map((key) => ({
-        name: key,
-        items: groupedData[key],
-      }));
+        const groupedArray = Object.keys(groupedData).map((key) => ({
+          name: key,
+          items: groupedData[key],
+        }));
 
-      setCategories(groupedArray);
-    } catch (error) {
-      console.log(error);
-    }
-  };
+        setCategories(groupedArray);
+      })
+      .catch((error) => {
+        console.log(error);
+      });
 
-  // Fetch and set category data
-  const getCategorydata = async () => {
-    try {
-      const res = await axios.get(
-        "https://api.assortsmachinetools.com/api/category"
-      );
-      setData(res.data.data);
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  // Fetch and set subcategory data
-  const getSubCategorydata = async () => {
-    try {
-      const res = await axios.get(
-        "https://api.assortsmachinetools.com/api/subcategory"
-      );
-      setSubCategory(res.data.data);
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  // Fetch and set product data
-  const getAllProduct = async () => {
-    try {
-      const res = await axios.get(
-        "https://api.assortsmachinetools.com/api/product"
-      );
-      // console.log("Product ", res.data.data);
-      setProducts(res.data.data);
-    } catch (error) {
-      console.log(error);
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
-    getApiData();
-    getCategorydata();
-    getSubCategorydata();
-    getAllProduct();
-  }, []);
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setProducts([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      axios
+        .get(
+          `https://api.assortsmachinetools.com/api/product?search=${encodeURIComponent(
+            trimmed
+          )}&limit=8`,
+          { signal: controller.signal }
+        )
+        .then((res) => {
+          setProducts(Array.isArray(res.data?.data) ? res.data.data : []);
+        })
+        .catch((error) => {
+          if (!axios.isCancel(error)) {
+            console.log(error);
+          }
+        });
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
 
   // Toggle menu
   const toggleMenu = () => {
@@ -145,8 +137,7 @@ const HeaderPage = () => {
     // Filter products
     products.forEach((product) => {
       if (
-        product.productname &&
-        product.productname.toLowerCase().includes(query.toLowerCase())
+        ((product.productname && product.productname.toLowerCase().includes(query.toLowerCase())) || (product.sku && product.sku.toLowerCase().includes(query.toLowerCase())))
       ) {
         results.push({
           type: "product",

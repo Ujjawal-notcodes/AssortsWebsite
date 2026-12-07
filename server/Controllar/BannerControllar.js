@@ -2,21 +2,27 @@ const banner = require("../Model/BannerModel");
 const fs = require("fs");
 const path = require("path");
 const { uploadImage, deleteImage } = require("../Cloudnary/Cloudnary");
+const {
+    getCached,
+    setCached,
+    invalidateCatalogCache,
+} = require("../utils/productCache");
+
+const CACHE_TTL_MS = 120_000;
 
 const createBanner = async (req, res) => {
     try {
-        // console.log(req.file)
         if (!req.file || !req.file.path) {
             return res.status(401).json({
                 success: false,
                 mess: "File not chosen"
             });
         } else {
-            // Save the image path locally in the static folder
             const imgPath = req.file.path
-      const url =    await  uploadImage(imgPath, "banner")
+            const url = await uploadImage(imgPath, "banner")
             const data = new banner({ image: url });
             await data.save();
+            invalidateCatalogCache();
 
             res.status(200).json({
                 success: true,
@@ -34,13 +40,22 @@ const createBanner = async (req, res) => {
 
 const getBanner = async (req, res) => {
     try {
-        const data = await banner.find();
+        const cacheKey = "banners:all";
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        const data = await banner.find().lean();
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "Banner found successfully",
                 data: data
-            });
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload);
         } else {
             res.status(200).json({
                 success: true,
@@ -58,13 +73,22 @@ const getBanner = async (req, res) => {
 
 const getSingleBanner = async (req, res) => {
     try {
-        const data = await banner.findOne({ _id: req.params._id });
+        const cacheKey = `banners:one:${req.params._id}`;
+        res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=300");
+        const cached = getCached(cacheKey);
+        if (cached) {
+            return res.status(200).json(cached);
+        }
+
+        const data = await banner.findOne({ _id: req.params._id }).lean();
         if (data) {
-            res.status(200).json({
+            const payload = {
                 success: true,
                 mess: "Banner found successfully",
                 data: data
-            });
+            };
+            setCached(cacheKey, payload, CACHE_TTL_MS);
+            res.status(200).json(payload);
         } else {
             res.status(200).json({
                 success: true,
@@ -84,17 +108,9 @@ const deleteBanner = async (req, res) => {
     try {
         const data = await banner.findOne({ _id: req.params._id });
         if (data) {
-            // const imgPath = path.join(__dirname, "..", data.image); // Construct the full path of the image
             await data.deleteOne();
-
-            // Delete the image file from the static folder
-            // fs.unlink(imgPath, (err) => {
-            //     if (err) {
-            //         console.error("Error deleting image:", err);
-            //     }
-            // });
-
-         await deleteImage(data.image)
+            await deleteImage(data.image)
+            invalidateCatalogCache();
 
             res.status(200).json({
                 success: true,
@@ -120,21 +136,16 @@ const updateBanner = async (req, res) => {
         const data = await banner.findOne({ _id: req.params._id });
         if (data) {
             if (req.file) {
-                // Save new image and delete the old one
                 const imgPath = req.file.path
-                const oldImgPath = path.join(__dirname, "..", data.image);
+                const oldImage = data.image;
                 const url = await uploadImage(imgPath, "banner")
                 data.image = url;
                 await data.save();
 
-                // Delete the old image file
-                // fs.unlink(oldImgPath, (err) => {
-                //     if (err) {
-                //         console.error("Error deleting old image:", err);
-                //     }
-                // });
-
-                await deleteImage(data.image)
+                if (oldImage) {
+                    await deleteImage(oldImage)
+                }
+                invalidateCatalogCache();
 
                 res.status(200).json({
                     success: true,

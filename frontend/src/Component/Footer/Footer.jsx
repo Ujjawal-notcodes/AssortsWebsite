@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { getCategories } from "../../utils/catalogCache";
 import "../Footer/Footer.css";
 import { Box, Button, Container, Grid, Typography } from "@mui/material";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
@@ -18,8 +18,7 @@ const Footer = () => {
     window.scrollTo(0, 0);
     const fetchCategories = async () => {
       try {
-        const res = await axios.get("https://api.assortsmachinetools.com/api/category");
-        const newData = res.data.data;
+        const newData = await getCategories();
 
         // const groupedData = newData.reduce((acc, item) => {
         //   if (!acc[item.categoryname]) {

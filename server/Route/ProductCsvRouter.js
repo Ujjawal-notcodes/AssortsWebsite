@@ -5,6 +5,7 @@ const csv = require("csv-parser");
 const fs = require("fs");
 const path = require("path");
 const { product: Product } = require("../Model/ProductModel");
+const { invalidateCatalogCache } = require("../utils/productCache");
 
 const upload = multer({ dest: "uploads/" });
 
@@ -17,10 +18,9 @@ router.post("/import-csv", upload.single("file"), async (req, res) => {
   const rows = [];
 
   try {
-    // Read CSV
     await new Promise((resolve, reject) => {
       fs.createReadStream(filePath)
-        .pipe(csv({ mapHeaders: ({ header }) => header.trim() })) // FIX HEADER PARSING
+        .pipe(csv({ mapHeaders: ({ header }) => header.trim() }))
         .on("data", (row) => rows.push(row))
         .on("end", resolve)
         .on("error", reject);
@@ -66,6 +66,7 @@ router.post("/import-csv", upload.single("file"), async (req, res) => {
     }
 
     fs.unlinkSync(filePath);
+    invalidateCatalogCache();
 
     res.json({
       message: "CSV import completed",
